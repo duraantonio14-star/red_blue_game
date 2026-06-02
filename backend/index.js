@@ -35,11 +35,16 @@ app.get("/admin/games", (req, res) => {
     const game = games[code];
 
     cleanGames[code] = {
-
-      ...game,
-
-      disconnectTimers: undefined
-    };
+  code: game.code,
+  status: game.status,
+  players: game.players,
+  playerNames: game.playerNames,
+  scores: game.scores,
+  roundHistory: game.roundHistory,
+  round: game.round,
+  winners: game.winners,
+  createdAt: game.createdAt
+};
   }
 
   res.json(cleanGames);
@@ -51,23 +56,25 @@ io.on("connection", (socket) => {
   console.log("User connected:", socket.id);
 
   // CREATE GAME
-  socket.on("create_game", (token) => {
+  socket.on("create_game", ({ token, name }) => {
 
-    const code = gameManager.createGame(
-  socket.id,
-  token
-);
+  const code = gameManager.createGame(
+    socket.id,
+    token,
+    name
+  );
 
-    socket.emit("game_created", code);
-  });
+  socket.emit("game_created", code);
+});
 
   // JOIN GAME
-socket.on("join_game", ({ code, token }) => {
+socket.on("join_game", ({ code, token, name }) => {
 
   const result = gameManager.joinGame(
     code,
     socket.id,
-    token
+    token,
+    name
   );
 
   if (!result) {
@@ -127,9 +134,10 @@ socket.on("join_game", ({ code, token }) => {
     if (game.status === "finished") {
 
       io.emit("game_finished", {
-        winners: game.winners,
-        scores: game.scores
-      });
+  winners: game.winners,
+  scores: game.scores,
+  playerNames: game.playerNames
+});
     }
   });
 
@@ -172,9 +180,14 @@ socket.on("join_game", ({ code, token }) => {
     socket.id
   );
 
-  io.emit("game_abandoned", {
-    loser: socket.id
-  });
+  const game = gameManager.getGame(code);
+
+io.emit("game_abandoned", {
+  loser: game.loser,
+  winners: game.winners,
+  scores: game.scores,
+  playerNames: game.playerNames
+});
 });
 
   // DISCONNECT

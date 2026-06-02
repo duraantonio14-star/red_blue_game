@@ -27,19 +27,55 @@ function App() {
   const [gameFinished, setGameFinished] =
   useState(false);
 
-const [winnerData, setWinnerData] =
+  const [winnerData, setWinnerData] =
   useState(null);
-  const getPlayerLabel = (playerId) => {
+  const [playerName, setPlayerName] = useState(
+  localStorage.getItem("playerName") || ""
+);
+function resetGameState() {
 
-  if (!result) return playerId;
+  setResult(null);
 
-  const ids = Object.keys(
-    result.totalScores
-  );
+  setCurrentRound(null);
 
-  const index = ids.indexOf(playerId);
+  setDiscussionPhase(false);
 
-  return `Player ${index + 1}`;
+  setDiscussionOpen(false);
+
+  setChatMessages([]);
+
+  setChatInput("");
+
+  setDiscussionStatus("");
+
+  setGameStarted(false);
+
+  setGameFinished(false);
+
+  setWinnerData(null);
+
+  setStatus("");
+}
+
+const getPlayerLabel = (playerId) => {
+
+  if (
+    result &&
+    result.playerNames &&
+    result.playerNames[playerId]
+  ) {
+    return result.playerNames[playerId];
+  }
+
+  if (
+    winnerData &&
+    winnerData.playerNames &&
+    winnerData.playerNames[playerId]
+  ) {
+    return winnerData.playerNames[playerId];
+  }
+
+  return playerId;
 };
 
 useEffect(() => {
@@ -47,6 +83,8 @@ useEffect(() => {
   socket.on("game_created", (code) => {
     setGameCode(code);
     setInputCode(code);
+    setGameFinished(false);
+    setWinnerData(null);
     setStatus("Game created. Share the code.");
   });
 
@@ -126,10 +164,10 @@ useEffect(() => {
 
   socket.on("game_abandoned", (data) => {
 
-  alert(
-    `Game abandoned. Loser: ${data.loser}`
-  );
-  });
+  setGameFinished(true);
+
+  setWinnerData(data);
+});
   socket.on("restore_state", (data) => {
 
   setCurrentRound(data.round);
@@ -204,10 +242,40 @@ useEffect(() => {
       <div>
 
         <h1>RED + BLUE Game</h1>
+        <div style={{ marginBottom: 20 }}>
+  <input
+    placeholder="Enter your name"
+    value={playerName}
+    onChange={(e) => {
+      setPlayerName(e.target.value);
+      localStorage.setItem(
+        "playerName",
+        e.target.value
+      );
+    }}
+  />
+</div>
 
-        <button onClick={() => socket.emit("create_game", PLAYER_TOKEN)}>
-          Create Game
-        </button>
+{playerName && (
+  <h3>
+    Playing as: {playerName}
+  </h3>
+)}
+
+        <button
+  disabled={!playerName.trim()}
+  onClick={() => {
+
+  resetGameState();
+
+  socket.emit("create_game", {
+    token: PLAYER_TOKEN,
+    name: playerName
+  });
+}}
+>
+  Create Game
+</button>
 
         {gameCode && (
           <h2>Game Code: {gameCode}</h2>
@@ -222,17 +290,33 @@ useEffect(() => {
         />
 
         <button
-          onClick={() =>
-            socket.emit("join_game", {
-  code: inputCode,
-  token: PLAYER_TOKEN
-})
-          }
-        >
+  disabled={
+    !playerName.trim() ||
+    !inputCode.trim()
+  }
+  onClick={() => {
+
+  resetGameState();
+
+  socket.emit("join_game", {
+    code: inputCode,
+    token: PLAYER_TOKEN,
+    name: playerName
+  });
+}}
+>
           Join Game
         </button>
 
         <p>{status}</p>
+
+        {!playerName.trim() && (
+
+  <p style={{ color: "red" }}>
+    Please enter your name first.
+  </p>
+
+)}
 
         {gameFinished && winnerData && (
 
@@ -283,6 +367,24 @@ useEffect(() => {
   ))}
 
 </div>
+
+<h2>Loser</h2>
+
+{winnerData.loser && (
+
+  <p>
+
+    <b>
+      {getPlayerLabel(
+        winnerData.loser
+      )}
+    </b>
+
+    ❌
+
+  </p>
+
+)}
 
   </div>
 )}
@@ -457,9 +559,10 @@ useEffect(() => {
 
   <div>
 
-    <h3>Round Result</h3>
+    <h3>
+  Round {result.round} Result
+</h3>
 
-    <p>Round Score Change:</p>
 
     <div>
 

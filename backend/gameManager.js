@@ -1,6 +1,10 @@
 const games = {};
 
-function createGame(playerId, token) {
+function createGame(
+  playerId,
+  token,
+  playerName
+) {
 
   const code = Math.random()
     .toString(36)
@@ -9,19 +13,23 @@ function createGame(playerId, token) {
 
   games[code] = {
 
-    code,
+  code,
 
-    status: "waiting",
+  status: "waiting",
 
-    players: [token],
-    socketMap: {
-  [token]: playerId
-},
+  players: [token],
 
+  playerNames: {
+    [token]: playerName
+  },
 
-    scores: {
-      [token]: 0
-    },
+  socketMap: {
+    [token]: playerId
+  },
+
+  scores: {
+    [token]: 0
+  },
 
     choices: {},
 
@@ -47,7 +55,12 @@ function createGame(playerId, token) {
   return code;
 }
 
-function joinGame(code, playerId, token) {
+function joinGame(
+  code,
+  playerId,
+  token,
+  playerName
+) {
 
   const game = games[code];
 
@@ -72,6 +85,9 @@ function joinGame(code, playerId, token) {
   }
 
   game.players.push(token);
+
+  game.playerNames[token] =
+  playerName;
 
   game.socketMap[token] = playerId;
 
@@ -167,6 +183,7 @@ function calculateRound(game) {
 
   const roundResult = {
     round: game.round,
+    playerNames: game.playerNames,
 
     choices: {
       [p1]: c1,
@@ -345,20 +362,26 @@ function reconnectPlayer(code, oldPlayerId, newPlayerId) {
   return true;
 }
 
-function abandonGame(code, loserId) {
+function abandonGame(code, socketId) {
 
   const game = games[code];
 
   if (!game) return;
 
+  const loserToken = game.players.find(
+    token =>
+      game.socketMap[token] === socketId
+  );
+
   game.status = "abandoned";
 
   game.finishedAt = new Date();
 
-  game.winners =
-    game.players.filter(
-      p => p !== loserId
-    );
+  game.loser = loserToken;
+
+  game.winners = game.players.filter(
+    p => p !== loserToken
+  );
 }
 
 function getGames() {
